@@ -1,0 +1,40 @@
+# Para un servidor que ya usa Traefik. Se combina con docker-compose.yml por
+# medio de COMPOSE_FILE en .env; ver docs/DESPLIEGUE.md.
+services:
+  db:
+    networks:
+      default:
+        aliases:
+          - censo-db
+
+  app:
+    environment:
+      # En la red de Traefik puede haber otro contenedor llamado "db".
+      DATABASE_URL: postgresql://censo:${POSTGRES_PASSWORD}@censo-db:5432/censo?schema=public
+    networks:
+      - default
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_RED:?Define TRAEFIK_RED en .env}
+      traefik.http.routers.censo.rule: Host(`${DOMINIO}`)
+      traefik.http.routers.censo.entrypoints: ${TRAEFIK_ENTRYPOINT:?Define TRAEFIK_ENTRYPOINT en .env}
+      traefik.http.routers.censo.tls: "true"
+      traefik.http.routers.censo.tls.certresolver: ${TRAEFIK_CERTRESOLVER:?Define TRAEFIK_CERTRESOLVER en .env}
+      traefik.http.routers.censo.middlewares: censo-cabeceras
+      traefik.http.services.censo.loadbalancer.server.port: "3000"
+      traefik.http.middlewares.censo-cabeceras.headers.stsSeconds: "31536000"
+      traefik.http.middlewares.censo-cabeceras.headers.contentTypeNosniff: "true"
+      traefik.http.middlewares.censo-cabeceras.headers.frameDeny: "true"
+      traefik.http.middlewares.censo-cabeceras.headers.referrerPolicy: same-origin
+      traefik.http.middlewares.censo-cabeceras.headers.customResponseHeaders.X-Powered-By: ""
+
+  # Traefik ya ocupa los puertos 80 y 443; con este perfil Caddy no se inicia.
+  caddy:
+    profiles:
+      - caddy
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_RED}
