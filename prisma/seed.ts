@@ -18,6 +18,10 @@ async function main() {
     return;
   }
 
+  if (contrasena === "CAMBIAR" || contrasena.length < 8) {
+    throw new Error("ADMIN_PASSWORD debe tener al menos 8 caracteres y no ser el valor de ejemplo.");
+  }
+
   await db.usuario.create({
     data: {
       nombreCompleto: "Administrador",

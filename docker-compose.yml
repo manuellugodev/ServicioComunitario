@@ -1,7 +1,15 @@
+# Limita los registros de cada servicio para que no llenen el disco.
+x-registros: &registros
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-trixie
     restart: unless-stopped
+    logging: *registros
     environment:
       POSTGRES_USER: censo
       POSTGRES_DB: censo
@@ -19,6 +27,7 @@ services:
       context: .
       target: migrador
     restart: "no"
+    logging: *registros
     environment:
       DATABASE_URL: postgresql://censo:${POSTGRES_PASSWORD}@db:5432/censo?schema=public
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en .env}
@@ -31,6 +40,7 @@ services:
       context: .
       target: app
     restart: unless-stopped
+    logging: *registros
     environment:
       DATABASE_URL: postgresql://censo:${POSTGRES_PASSWORD}@db:5432/censo?schema=public
       SESSION_PASSWORD: ${SESSION_PASSWORD:?Define SESSION_PASSWORD en .env}
@@ -41,6 +51,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *registros
     environment:
       DOMINIO: ${DOMINIO:?Define DOMINIO en .env}
     ports:

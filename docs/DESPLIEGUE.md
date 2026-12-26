@@ -6,7 +6,7 @@ Instala el sistema, PostgreSQL 16 y https automático en un servidor Linux.
 
 - Servidor Linux con Docker y Docker Compose, y al menos 2 GB de RAM. La construcción de la imagen es lo que más memoria usa; con 2 GB, crea antes un archivo de intercambio (swap) de 2 GB.
 - Un dominio cuyo registro DNS apunte a la IP del servidor.
-- Los puertos 80 y 443 abiertos. No abras el 5432: la base de datos solo es accesible dentro de Docker.
+- Los puertos 80 y 443 abiertos y libres. Si ya los usa Traefik, lee antes [Servidor que ya usa Traefik](#servidor-que-ya-usa-traefik). No abras el 5432: la base de datos solo es accesible dentro de Docker.
 
 ## Primera instalación
 
@@ -18,6 +18,8 @@ Instala el sistema, PostgreSQL 16 y https automático en un servidor Linux.
    nano .env
    chmod 600 .env
    ```
+
+   La instalación se detiene si `ADMIN_PASSWORD` conserva el valor de ejemplo o tiene menos de 8 caracteres.
 
 3. Inicia el sistema:
 
@@ -37,6 +39,30 @@ Instala el sistema, PostgreSQL 16 y https automático en un servidor Linux.
 7. Carga los sectores y talentos oficiales, y crea las cuentas de los voceros.
 
 La base de datos empieza vacía; los datos de demostración no están incluidos en la imagen.
+
+## Servidor que ya usa Traefik
+
+Traefik ocupa los puertos 80 y 443, así que Caddy no se inicia: Traefik atiende el https del dominio y pasa las visitas al sistema. La base de datos queda en una red propia, sin acceso desde los demás servicios.
+
+1. Consulta los nombres que usa tu Traefik. El primer comando muestra las redes de cada contenedor; el segundo, los entrypoints y resolvedores que ya usan tus otros servicios:
+
+   ```bash
+   docker ps --format '{{.Names}}: {{.Networks}}'
+   docker ps -q | xargs docker inspect --format '{{range $k, $v := .Config.Labels}}{{println $k "=" $v}}{{end}}' | grep -iE 'entrypoints|certresolver' | sort -u
+   ```
+
+2. En el paso 2 de la primera instalación, quita el `#` de estas líneas en `.env` y ajusta los tres últimos valores:
+
+   ```bash
+   COMPOSE_FILE="docker-compose.yml:docker-compose.traefik.yml"
+   TRAEFIK_RED="traefik-public"
+   TRAEFIK_ENTRYPOINT="websecure"
+   TRAEFIK_CERTRESOLVER="le"
+   ```
+
+3. Sigue los demás pasos sin cambios. Gracias a `COMPOSE_FILE`, todos los comandos de esta guía funcionan igual, siempre que los ejecutes desde la carpeta del sistema.
+
+La redirección de http a https depende de la configuración general de tu Traefik.
 
 ## Actualizar el sistema
 
